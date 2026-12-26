@@ -1,0 +1,260 @@
+{%- liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign current_image = current_variant.featured_image | default: product.featured_image
+  assign whatsapp_number = section.settings.whatsapp_number | remove: ' ' | remove: '+' | remove: '-' | remove: '(' | remove: ')'
+-%}
+
+<style>
+  .opp { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+  .opp * { box-sizing: border-box; }
+  .opp__grid { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
+  .opp__main-image { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .opp__thumbs { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; }
+  .opp__thumb { flex: 0 0 72px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+  .opp__thumb[aria-current='true'] { border-color: currentColor; }
+  .opp__thumb img { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .opp__title { margin: 0 0 12px; }
+  .opp__prices { display: flex; gap: 12px; align-items: baseline; margin-bottom: 20px; }
+  .opp__price { font-size: 1.5em; font-weight: 700; }
+  .opp__compare { opacity: 0.65; }
+  .opp__field { margin-bottom: 16px; }
+  .opp__field label { display: block; margin-bottom: 6px; font-weight: 600; }
+  .opp__field select, .opp__field input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #767676; border-radius: 8px; background: #fff; color: #111; font-size: 16px; }
+  .opp__button { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: center; border: 0; border-radius: 8px; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .opp__button--cart { background: var(--opp-button); color: var(--opp-button-text); }
+  .opp__button--cart:disabled { opacity: 0.5; cursor: not-allowed; }
+  .opp__button--whatsapp { margin-top: 12px; border: 2px solid #128c7e; background: #fff; color: #0b6b60; }
+  .opp :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+  .opp__benefits { margin: 20px 0; padding-left: 20px; }
+  .opp__section { margin-top: 40px; }
+  .opp__faq { padding: 14px 0; border-bottom: 1px solid #ddd; }
+  .opp__faq summary { font-weight: 600; cursor: pointer; }
+  .opp__reviews { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .opp__review { margin: 0; padding: 16px; border: 1px solid #ddd; border-radius: 12px; }
+  @media (min-width: 800px) {
+    .opp__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+</style>
+
+<open-product-page
+  class="opp"
+  style="display: block; --opp-button: {{ section.settings.button_color }}; --opp-button-text: {{ section.settings.button_text_color }};"
+  data-whatsapp="{{ whatsapp_number | escape }}"
+  data-whatsapp-message="{{ section.settings.whatsapp_message | escape }}"
+  data-product-title="{{ product.title | escape }}"
+  data-product-url="{{ shop.url }}{{ product.url }}"
+  data-add-text="{{ section.settings.add_text | escape }}"
+  data-sold-out-text="{{ section.settings.sold_out_text | escape }}"
+>
+  <div class="opp__grid">
+    <div>
+      {%- if current_image -%}
+        <img
+          class="opp__main-image"
+          data-main-image
+          src="{{ current_image | image_url: width: 1000 }}"
+          alt="{{ current_image.alt | default: product.title | escape }}"
+          width="{{ current_image.width }}"
+          height="{{ current_image.height }}"
+          fetchpriority="high"
+        >
+      {%- endif -%}
+      {%- if product.images.size > 1 -%}
+        <div class="opp__thumbs">
+          {%- for image in product.images -%}
+            <button
+              class="opp__thumb"
+              type="button"
+              data-thumb="{{ image | image_url: width: 1000 }}"
+              data-alt="{{ image.alt | default: product.title | escape }}"
+              data-width="{{ image.width }}"
+              data-height="{{ image.height }}"
+              aria-label="{{ section.settings.image_label | escape }} {{ forloop.index }}"
+              aria-current="{% if image.id == current_image.id %}true{% else %}false{% endif %}"
+            >
+              <img src="{{ image | image_url: width: 160 }}" alt="" width="72" height="72" loading="lazy">
+            </button>
+          {%- endfor -%}
+        </div>
+      {%- endif -%}
+    </div>
+
+    <div>
+      <h1 class="opp__title">{{ product.title | escape }}</h1>
+      <div class="opp__prices" aria-live="polite">
+        <span class="opp__price" data-price>{{ current_variant.price | money }}</span>
+        <s
+          class="opp__compare"
+          data-compare
+          {% unless current_variant.compare_at_price > current_variant.price %}
+            hidden
+          {% endunless %}
+        >
+          {{- current_variant.compare_at_price | money -}}
+        </s>
+      </div>
+
+      {%- form 'product', product, data-product-form: '' -%}
+        <input type="hidden" name="id" value="{{ current_variant.id }}" data-variant-id>
+        {%- unless product.has_only_default_variant -%}
+          {%- for option in product.options_with_values -%}
+            <div class="opp__field">
+              <label for="Option-{{ section.id }}-{{ forloop.index }}">{{ option.name | escape }}</label>
+              <select id="Option-{{ section.id }}-{{ forloop.index }}" data-option>
+                {%- for value in option.values -%}
+                  <option
+                    value="{{ value | escape }}"
+                    {% if option.selected_value == value %}
+                      selected
+                    {% endif %}
+                  >
+                    {{- value | escape -}}
+                  </option>
+                {%- endfor -%}
+              </select>
+            </div>
+          {%- endfor -%}
+        {%- endunless -%}
+        <div class="opp__field">
+          <label for="Quantity-{{ section.id }}">{{ section.settings.quantity_label | escape }}</label>
+          <input id="Quantity-{{ section.id }}" type="number" name="quantity" value="1" min="1" inputmode="numeric">
+        </div>
+        {%- if form.errors -%}
+          <div role="alert">{{ form.errors | default_errors }}</div>
+        {%- endif -%}
+        <button
+          class="opp__button opp__button--cart"
+          type="submit"
+          data-add
+          {% unless current_variant.available %}
+            disabled
+          {% endunless %}
+        >
+          {%- if current_variant.available -%}
+            {{ section.settings.add_text | escape }}
+          {%- else -%}
+            {{ section.settings.sold_out_text | escape }}
+          {%- endif -%}
+        </button>
+      {%- endform -%}
+
+      {%- if whatsapp_number != blank -%}
+        <a
+          class="opp__button opp__button--whatsapp"
+          data-whatsapp-link
+          href="https://wa.me/{{ whatsapp_number | url_encode }}"
+          target="_blank"
+          rel="noopener"
+        >
+          {{- section.settings.whatsapp_label | escape -}}
+        </a>
+      {%- endif -%}
+
+      {%- assign benefits = section.blocks | where: 'type', 'benefit' -%}
+      {%- if benefits.size > 0 -%}
+        <ul class="opp__benefits">
+          {%- for block in benefits -%}
+            <li {{ block.shopify_attributes }}>{{ block.settings.text | escape }}</li>
+          {%- endfor -%}
+        </ul>
+      {%- endif -%}
+
+      <div class="rte">{{ product.description }}</div>
+    </div>
+  </div>
+
+  {%- assign reviews = section.blocks | where: 'type', 'review' -%}
+  {%- if reviews.size > 0 -%}
+    <div class="opp__section">
+      <h2>{{ section.settings.reviews_heading | escape }}</h2>
+      <div class="opp__reviews">
+        {%- for block in reviews -%}
+          <figure class="opp__review" {{ block.shopify_attributes }}>
+            <blockquote style="margin: 0;">{{ block.settings.text | escape }}</blockquote>
+            <figcaption><strong>{{ block.settings.author | escape }}</strong></figcaption>
+          </figure>
+        {%- endfor -%}
+      </div>
+    </div>
+  {%- endif -%}
+
+  {%- assign questions = section.blocks | where: 'type', 'question' -%}
+  {%- if questions.size > 0 -%}
+    <div class="opp__section">
+      <h2>{{ section.settings.faq_heading | escape }}</h2>
+      {%- for block in questions -%}
+        <details class="opp__faq" {{ block.shopify_attributes }}>
+          <summary>{{ block.settings.question | escape }}</summary>
+          <div class="rte">{{ block.settings.answer }}</div>
+        </details>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+
+  <script type="application/json" data-variants>
+    [
+      {%- for variant in product.variants -%}
+        {
+          "id": {{ variant.id }},
+          "title": {{ variant.title | json }},
+          "options": {{ variant.options | json }},
+          "available": {{ variant.available | json }},
+          "price": {{ variant.price | money | json }},
+          "compare": {% if variant.compare_at_price > variant.price %}{{ variant.compare_at_price | money | json }}{% else %}null{% endif %},
+          "image": {% if variant.featured_image %}{{ variant.featured_image | image_url: width: 1000 | json }}{% else %}null{% endif %}
+        }{% unless forloop.last %},{% endunless %}
+      {%- endfor -%}
+    ]
+  </script>
+</open-product-page>
+
+<script src="{{ 'open-product-page.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "Open product page",
+  "tag": "section",
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    { "type": "header", "content": "Buttons" },
+    { "type": "text", "id": "add_text", "label": "Add to cart text", "default": "Add to cart" },
+    { "type": "text", "id": "sold_out_text", "label": "Sold out text", "default": "Sold out" },
+    { "type": "color", "id": "button_color", "label": "Button color", "default": "#111111" },
+    { "type": "color", "id": "button_text_color", "label": "Button text color", "default": "#ffffff" },
+    { "type": "header", "content": "WhatsApp" },
+    { "type": "text", "id": "whatsapp_number", "label": "WhatsApp number", "info": "Include the country code. Leave empty to hide the button." },
+    { "type": "text", "id": "whatsapp_label", "label": "Button text", "default": "Order on WhatsApp" },
+    { "type": "text", "id": "whatsapp_message", "label": "Message", "default": "Hello, I would like to order:" },
+    { "type": "header", "content": "Labels" },
+    { "type": "text", "id": "quantity_label", "label": "Quantity", "default": "Quantity" },
+    { "type": "text", "id": "image_label", "label": "Image button label", "default": "Show image" },
+    { "type": "text", "id": "reviews_heading", "label": "Reviews heading", "default": "Customer reviews" },
+    { "type": "text", "id": "faq_heading", "label": "Questions heading", "default": "Questions and answers" }
+  ],
+  "blocks": [
+    {
+      "type": "benefit",
+      "name": "Benefit",
+      "settings": [{ "type": "text", "id": "text", "label": "Text", "default": "Describe a real benefit" }]
+    },
+    {
+      "type": "review",
+      "name": "Review",
+      "settings": [
+        { "type": "paragraph", "content": "Only add real reviews from real customers." },
+        { "type": "textarea", "id": "text", "label": "Review" },
+        { "type": "text", "id": "author", "label": "Customer name" }
+      ]
+    },
+    {
+      "type": "question",
+      "name": "Question",
+      "settings": [
+        { "type": "text", "id": "question", "label": "Question", "default": "How long does delivery take?" },
+        { "type": "richtext", "id": "answer", "label": "Answer", "default": "<p>Write your answer here.</p>" }
+      ]
+    }
+  ],
+  "presets": [{ "name": "Open product page" }]
+}
+{% endschema %}
